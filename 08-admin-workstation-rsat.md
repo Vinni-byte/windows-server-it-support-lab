@@ -2,78 +2,60 @@
 
 ## Goal
 
-The next stage of the lab is to create a dedicated administrative workstation for delegated Active Directory administration.
+I created a separate administrative workstation named `ADMIN01` to perform delegated Active Directory administration without logging directly into the Domain Controller.
 
-The workstation will be named:
+## Why a Separate Admin Workstation?
 
-`ADMIN01`
+When I initially attempted to run Active Directory Users and Computers as `ITAdmin` on `DC01`, Windows denied the requested logon type with error 1385.
 
-The purpose of `ADMIN01` is to allow the `ITAdmin` account to perform administrative tasks without logging directly into the Domain Controller.
+Instead of granting additional permissions to ITAdmin, I decided to create a dedicated administrative workstation and manage Active Directory remotely using RSAT.
 
----
+## Workstation Configuration
 
-## Why a Separate Admin Workstation
+| Configuration | Value |
+|---|---|
+| Hostname | ADMIN01 |
+| Operating system | Windows 11 Pro |
+| IPv4 address | 192.168.56.30 |
+| Subnet mask | 255.255.255.0 |
+| DNS server | 192.168.56.10 |
+| Domain | itlab.test |
+| Internal network | IT - LAB |
+| Administrative tools | RSAT |
 
-The lab currently separates regular users from administrative accounts.
+## RSAT Installation
 
-`Testuser` is used as a normal IT department account.
+I temporarily connected ADMIN01 to a NAT network to download and install the Active Directory administration tools.
 
-`ITAdmin` is used for delegated administrative tasks.
+After encountering an initial installation issue, I used PowerShell to identify and install the correct Windows capability:
 
-Instead of allowing `ITAdmin` to log directly into `DC01`, the plan is to manage Active Directory remotely from a dedicated workstation.
-
-The intended model is:
-
-```text
-ITAdmin
-  ↓
-ADMIN01
-  ↓
-RSAT
-  ↓
-DC01
+```powershell
+Get-WindowsCapability -Online | Where-Object Name -like 'Rsat.ActiveDirectory*' | Add-WindowsCapability -Online
 ```
 
-This follows the principle of least privilege and reduces unnecessary direct access to the Domain Controller.
+After verifying that the installation was successful, I switched ADMIN01 back to the internal lab network, configured its static IP address and joined it to the domain.
 
----
+## Delegation Testing
 
-## Planned Configuration
+I logged into ADMIN01 using the ITAdmin domain account and opened Active Directory Users and Computers using `dsa.msc`.
 
-The next steps are:
+The permissions previously delegated to the IT-Admin security group were tested.
 
-1. Create a new Windows 11 virtual machine.
-2. Name the computer `ADMIN01`.
-3. Configure it for the internal lab network.
-4. Join it to the `itlab.test` domain.
-5. Install Remote Server Administration Tools (RSAT).
-6. Log in using `ITAdmin`.
-7. Open Active Directory Users and Computers remotely.
-8. Test the delegated permissions configured on `Lab-Users`.
+| Test | Result |
+|---|---|
+| Create a user inside Lab-Users | Successful |
+| Reset a user's password | Successful |
+| Create a user inside Lab-Groups | New option unavailable |
+| Remote Active Directory administration | Successful |
 
----
+A test account named `DelegationTest` was created and its password was successfully reset.
 
-## Planned Delegation Test
+## What I Learned
 
-The `ITAdmin` account should be able to perform the tasks that were delegated earlier, including:
+This part of the lab helped me understand the difference between administrative tools, delegated permissions and local administrator privileges.
 
-- Create user accounts inside `Lab-Users`
-- Manage user accounts
-- Reset user passwords
-- Force password changes at next logon
+Installing RSAT does not automatically grant administrative permissions. The actions a user can perform depend on their permissions in Active Directory.
 
-At the same time, the account should not have unrestricted Domain Administrator privileges.
+By using a separate administrative workstation, I was able to perform common IT support tasks without granting Domain Administrator privileges or allowing direct interactive access to the Domain Controller.
 
----
-
-## Expected Result
-
-After `ADMIN01` is configured, `ITAdmin` should be able to manage users remotely through RSAT without requiring direct interactive access to `DC01`.
-
-This will demonstrate:
-
-- Remote Active Directory administration
-- Delegated permissions
-- Separation of administrative roles
-- Principle of least privilege
-- Reduced direct access to the Domain Controller
+This demonstrates the principle of least privilege within the scope of my lab environment.
